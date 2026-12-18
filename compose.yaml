@@ -1,0 +1,69 @@
+# Quiet Mesh, Docker deployment (ADR-0003).
+#
+# Runs next to a ZeroTier Controller on the same host and manages every Network it hosts.
+# The container uses host networking so it reaches the Controller's local API at
+# 127.0.0.1:9993; it needs only the Controller's authtoken.secret, mounted read-only.
+#
+#   docker compose up -d --build
+#   docker compose logs quiet-mesh  # open the one-time Admin Setup link within 30 minutes
+#
+# Settings go in .env (see .env.example); none is required.
+#
+# No ZeroTier on the host yet? The optional `zerotier` profile runs the official
+# zerotier/zerotier image as the Controller; see .env.example (ZT_AUTHTOKEN).
+#
+#   docker compose --profile zerotier up -d --build
+
+services:
+  quiet-mesh:
+    build: .
+    image: quiet-mesh:local
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      PUBLIC_DIRECTORY: ${PUBLIC_DIRECTORY:-false}
+      INSECURE_HTTP: ${INSECURE_HTTP:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      LISTEN_HOST: ${LISTEN_HOST:-127.0.0.1}
+      PORT: ${PORT:-8380}
+      BACKEND_PORT: ${BACKEND_PORT:-8381}
+      NOTIFY_COOLDOWN_SECONDS: ${NOTIFY_COOLDOWN_SECONDS:-3600}
+      NOTIFY_ALLOW_PRIVATE_TARGETS: ${NOTIFY_ALLOW_PRIVATE_TARGETS:-false}
+      ZT_HOST: ${ZT_HOST:-http://127.0.0.1:9993}
+    volumes:
+      - ${ZT_AUTHTOKEN:-/var/lib/zerotier-one/authtoken.secret}:/var/lib/zerotier-one/authtoken.secret:ro
+      - data:/data
+    depends_on:
+      zerotier:
+        condition: service_healthy
+        required: false
+
+  # Optional Controller: the official ZeroTier image, for hosts without zerotier-one.
+  # Set ZT_AUTHTOKEN=./zerotier-one/authtoken.secret in .env when you use it.
+  zerotier:
+    profiles: [zerotier]
+    image: zerotier/zerotier:1.14.2
+    network_mode: host
+    restart: unless-stopped
+    cap_add: [NET_ADMIN, SYS_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./zerotier-one:/var/lib/zerotier-one
+    healthcheck:
+      test: ["CMD", "test", "-s", "/var/lib/zerotier-one/authtoken.secret"]
+      interval: 5s
+      retries: 24
+
+volumes:
+  data:

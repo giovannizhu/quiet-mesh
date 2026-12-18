@@ -1,0 +1,47 @@
+{
+  "name": "zerotier-auth-web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "NEXT_PUBLIC_API_MODE=mock next dev",
+    "dev:live": "NEXT_PUBLIC_API_MODE=live next dev",
+    "build": "NEXT_PUBLIC_API_MODE=live next build && node scripts/assert-export.mjs && node scripts/scan-client-secrets.mjs",
+    "pages:dev": "wrangler pages dev out",
+    "pages:dev:https": "wrangler pages dev out --local-protocol=https",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "build:docker": "esbuild server/docker/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/server.mjs --log-level=warning",
+    "verify": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "iconoir-react": "7.11.1",
+    "next": "https://registry.npmjs.org/next/-/next-16.2.11.tgz",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
+    "@cloudflare/workers-types": "^5.20260721.1",
+    "@playwright/test": "1.61.1",
+    "@tailwindcss/postcss": "4.3.3",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitest/coverage-v8": "4.1.10",
+    "esbuild": "0.28.1",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "16.2.11",
+    "jsdom": "^27.0.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5.9.3",
+    "vitest": "4.1.10",
+    "wrangler": "4.113.0"
+  },
+  "packageManager": "pnpm@10.14.0"
+}

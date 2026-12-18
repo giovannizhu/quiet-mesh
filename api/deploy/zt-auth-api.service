@@ -1,0 +1,63 @@
+[Unit]
+Description=ZeroTier authorization micro-API
+Documentation=file:/opt/zt-auth-api/README.md
+Wants=network.target zerotier-one.service
+After=network.target zerotier-one.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+# Operational state (member Audit events) lives in /var/lib/zt-auth-api; systemd
+# creates it for the dynamic user, so ProtectSystem=strict stays in force.
+StateDirectory=zt-auth-api
+StateDirectoryMode=0700
+WorkingDirectory=/opt/zt-auth-api
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/zt-auth-api/config.env
+LoadCredential=api-token:/etc/zt-auth-api/credentials/api-token
+LoadCredential=zt-token:/var/lib/zerotier-one/authtoken.secret
+ExecStartPre=/usr/bin/python3 /opt/zt-auth-api/zt_auth_api.py --check-config
+ExecStart=/usr/bin/python3 /opt/zt-auth-api/zt_auth_api.py
+Restart=on-failure
+RestartSec=3s
+TimeoutStartSec=20s
+TimeoutStopSec=15s
+UMask=0077
+
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+# Filters both directions. Loopback carries everything documented: the BIND_HOST
+# listener (the Tunnel/proxy connects to it) and the ZT_HOST Controller API. Public
+# addresses are open for notification webhooks; private, shared, link-local and
+# multicast ranges stay unreachable. A private DNS resolver or LAN webhook target needs
+# an IPAddressAllow= drop-in (see README "Notifications").
+IPAddressDeny=0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12
+IPAddressDeny=192.168.0.0/16 224.0.0.0/4 240.0.0.0/4 fc00::/7 fe80::/10 ff00::/8
+IPAddressAllow=localhost
+LimitNOFILE=1024
+TasksMax=64
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

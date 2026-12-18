@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+_worker.bundle
+.dev.vars
+.env
+.env.*
+!.env.example
+.DS_Store
+*.tsbuildinfo

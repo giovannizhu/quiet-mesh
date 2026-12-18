@@ -1,0 +1,79 @@
+name: Deploy Pages
+
+# Deploys the console and BFF to an existing Cloudflare Pages project with `wrangler pages
+# deploy`, after CI passes on a push to main, or on demand (Actions > Deploy Pages > Run
+# workflow) to any Pages branch: `main` is Production, any other name is a Preview.
+#
+# Opt-in, so forks do nothing: the job runs only when the repository variable
+# CLOUDFLARE_PAGES_PROJECT is set. It also needs the variable CLOUDFLARE_ACCOUNT_ID and the
+# secret CLOUDFLARE_API_TOKEN (an API token with Account > Cloudflare Pages: Edit only).
+# No wrangler.toml is committed, so the deployment uses the Pages project's own bindings,
+# variables and secrets. D1 migrations are not applied here; see docs/cloudflare-deployment.md.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Pages branch: main deploys to Production, any other name to a Preview"
+        required: true
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: >-
+      vars.CLOUDFLARE_PAGES_PROJECT != '' && (
+        github.event_name == 'workflow_dispatch' || (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push'
+        )
+      )
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      PAGES_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || 'main' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Scan the static export for private production values
+        working-directory: .
+        env:
+          QUIET_MESH_PRIVATE_VALUES_CONTENT: ${{ secrets.QUIET_MESH_PRIVATE_VALUES }}
+        run: python3 scripts/scan_real_values.py web/out
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          WRANGLER_SEND_METRICS: "false"
+        run: >-
+          pnpm exec wrangler pages deploy out
+          --project-name "$PAGES_PROJECT"
+          --branch "$PAGES_BRANCH"
+          --commit-hash "$SOURCE_SHA"
+          --commit-dirty=false

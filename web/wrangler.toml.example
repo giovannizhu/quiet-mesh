@@ -1,0 +1,26 @@
+# Copy to wrangler.toml and fill in your own values. wrangler.toml is gitignored.
+name = "quiet-mesh"
+pages_build_output_dir = "./out"
+compatibility_date = "2026-07-22"
+
+[vars]
+SESSION_TTL_SECONDS = "28800"
+APP_ENV = "production"
+# Comma-separated hostname suffixes a Network's upstream origin may use,
+# e.g. "example.com" allows https://zt-api.example.com.
+UPSTREAM_HOST_SUFFIXES = "example.com"
+
+[[d1_databases]]
+binding = "NETWORKS_DB"
+database_name = "quiet-mesh-production"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[env.preview.vars]
+SESSION_TTL_SECONDS = "28800"
+APP_ENV = "preview"
+UPSTREAM_HOST_SUFFIXES = "example.com"
+
+[[env.preview.d1_databases]]
+binding = "NETWORKS_DB"
+database_name = "quiet-mesh-preview"
+database_id = "00000000-0000-0000-0000-000000000000"

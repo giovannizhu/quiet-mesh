@@ -1,0 +1,45 @@
+[Unit]
+Description=Cloudflare Tunnel connector for ZeroTier authorization API
+Documentation=https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+Wants=network-online.target
+After=network-online.target zt-auth-api.service
+
+[Service]
+Type=notify
+DynamicUser=yes
+RuntimeDirectory=cloudflared-zt-api
+Environment=HOME=/run/cloudflared-zt-api
+LoadCredential=tunnel-token:/etc/zt-auth-api/credentials/tunnel-token
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 run --token-file /run/credentials/cloudflared-zt-api.service/tunnel-token
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=30s
+TimeoutStopSec=20s
+UMask=0077
+
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+LimitNOFILE=4096
+TasksMax=128
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

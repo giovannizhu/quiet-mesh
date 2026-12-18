@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Backend tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -m compileall -q src tests
+      - run: python3 -m unittest discover -s tests -v
+
+  web:
+    name: Frontend verify
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+      - name: Scan the static export for private production values
+        if: ${{ github.event.pull_request.head.repo.fork != true }}
+        working-directory: .
+        env:
+          QUIET_MESH_PRIVATE_VALUES_CONTENT: ${{ secrets.QUIET_MESH_PRIVATE_VALUES }}
+        run: python3 scripts/scan_real_values.py web/out
+
+  docker:
+    name: Docker image smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the image
+        run: docker build -t qm-test-quiet-mesh:smoke .
+      - name: Smoke test, documented layout (host networking)
+        run: python3 scripts/docker_smoke_test.py --image qm-test-quiet-mesh:smoke --mode host
+      - name: Smoke test, isolated network namespace
+        run: python3 scripts/docker_smoke_test.py --image qm-test-quiet-mesh:smoke --mode netns
+
+  real-values:
+    name: Real-value scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover -s scripts/tests -v
+      - name: Scan tracked files for private production values
+        env:
+          QUIET_MESH_PRIVATE_VALUES_CONTENT: ${{ secrets.QUIET_MESH_PRIVATE_VALUES }}
+          FORK_PR: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          if [ -z "$QUIET_MESH_PRIVATE_VALUES_CONTENT" ] && [ "$FORK_PR" = "true" ]; then
+            echo "::warning::Private value list is not available to fork pull requests; a maintainer must run the scan before merging."
+            exit 0
+          fi
+          python3 scripts/scan_real_values.py
